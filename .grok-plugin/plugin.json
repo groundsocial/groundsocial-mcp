@@ -7,8 +7,12 @@
     "url": "https://groundsocial.dev"
   },
   "homepage": "https://groundsocial.dev/docs/mcp",
-  "repository": "https://github.com/shivanshmehendiratta/groundsocial-mcp",
+  "repository": "https://github.com/groundsocial/groundsocial-mcp",
   "license": "MIT",
-  "keywords": ["groundsocial", "groundsocial mcp", "groundsocial api"],
+  "keywords": [
+    "groundsocial",
+    "groundsocial mcp",
+    "groundsocial api"
+  ],
   "logo": "assets/logo.svg"
 }

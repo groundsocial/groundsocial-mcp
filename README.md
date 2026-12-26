@@ -4,7 +4,7 @@
 
 [![Groundsocial MCP connector](https://glama.ai/mcp/connectors/io.github.shivanshmehendiratta/groundsocial/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.shivanshmehendiratta/groundsocial)
 
-Public social and web data for your AI agent, over MCP. One key, one credit balance, 80+ platforms and 580+ read-only
+Public social and web data for your AI agent, over MCP. One key, one credit balance, 80+ platforms and 700+
 tools: Reddit, X, TikTok, Instagram, YouTube, LinkedIn, Bluesky, Threads, Hacker News, GitHub, Google Search, Amazon,
 App Store, Google Play, Spotify, Twitch, Trustpilot, Zillow and more. Every response keeps the platform's own JSON shape
 (Reddit Things and Listings, X API v2 objects, YouTube Data API resources), so there is no new schema to learn.
@@ -121,7 +121,7 @@ This repo is a Gemini CLI extension. It connects Reddit, X, TikTok, Instagram, Y
 (157 tools) and asks for your key once:
 
 ```bash
-gemini extensions install https://github.com/shivanshmehendiratta/groundsocial-mcp
+gemini extensions install https://github.com/groundsocial/groundsocial-mcp
 ```
 
 To connect other platforms, edit `?platforms=` in `gemini-extension.json` (ids are in
@@ -154,7 +154,7 @@ Once connected, ask in plain words and the agent picks the tools:
 - "What do Trustpilot reviews say about linear.app?"
 - "Google 'best crm for startups' in the US and scrape the top 3 results as Markdown."
 
-Some of the 590+ tools:
+Some of the 700+ tools:
 
 | Tool | Credits | Returns |
 | --- | --- | --- |
@@ -180,6 +180,294 @@ curl -s https://api.groundsocial.dev/mcp \
   -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
+
+## One MCP server per platform
+
+Add `?platforms=<id>` to the server URL and your agent sees only that platform's tools plus the free `utility_*` and
+account tools. That keeps the tool list small, so the model picks the right tool faster and you spend fewer context
+tokens. Every response below is a real call made on 2026-12-26 through `tools/call` on the hosted server, trimmed
+with `…` for length. Prices are per call in credits (1 credit = $0.001 on the Starter pack).
+
+### X (Twitter) MCP server
+
+Read public X profiles, posts, threads, replies, lists, communities, Spaces and trends without an X developer account.
+23 tools.
+
+```bash
+claude mcp add --transport http groundsocial-x "https://api.groundsocial.dev/mcp?platforms=x"
+```
+
+| Tool | Credits | Returns |
+| --- | --- | --- |
+| `x_user_get` | 1 | A public profile: bio, follower and post counts, verification, pinned post |
+| `x_user_tweets` | 1 | The latest posts of an account, newest first (about 20) |
+| `x_tweet_get` | 1 | One post with author, metrics incl. views, media and quoted post |
+| `x_tweet_thread` | 1 | A whole thread in order, from any post in it |
+| `x_tweet_transcript` | 2 | The transcript of the video in a post |
+| `x_trends_topics` | 1 | Trending topics for a country or worldwide |
+| `x_search_tweets` | 10 | Recent posts with X's search operators (beta, logged-in sessions we supply) |
+| `x_tweet_replies` | 5 | Replies to a post, paginated (beta, logged-in sessions) |
+
+Ask: "How many followers does @vercel have and what's in their bio?"
+
+```json
+{"method": "tools/call", "params": {"name": "x_user_get", "arguments": {"username": "vercel"}}}
+```
+
+```json
+{
+  "data": {
+    "data": {
+      "id": "4686835494",
+      "name": "Vercel",
+      "username": "vercel",
+      "created_at": "2016-01-01T03:49:12.000Z",
+      "description": "Agentic Infrastructure for apps and agents.",
+      "location": "San Francisco & Global",
+      "verified": true,
+      "verified_type": "business",
+      "public_metrics": {
+        "followers_count": 485168,
+        "following_count": 10,
+        "tweet_count": 2008,
+        "like_count": 1354,
+        "media_count": 347
+      },
+      "pinned_tweet_id": "2135162131888611345",
+      …
+    },
+    "includes": {}
+  },
+  "cost_credits": 1
+}
+```
+
+The shape is X API v2 (`data`, `includes`, `public_metrics`), so code written for the official API reads it as is.
+
+### Instagram MCP server
+
+Public Instagram profiles, posts, reels, comments, highlights, hashtags, places and search, no Instagram login and no
+Meta app review. 28 tools.
+
+```bash
+claude mcp add --transport http groundsocial-instagram "https://api.groundsocial.dev/mcp?platforms=instagram"
+```
+
+| Tool | Credits | Returns |
+| --- | --- | --- |
+| `instagram_user_get` | 1 | A public profile: bio, links, follower and post counts, highlights |
+| `instagram_user_posts` | 1 | An account's posts, 12 a page, with like, comment and play counts |
+| `instagram_user_reels` | 1 | An account's reels, 12 a page, with play counts |
+| `instagram_post_get` | 1 | One post or reel: caption, counts incl. plays, media, tags |
+| `instagram_post_comments` | 2 | Comments on a post or reel, about 20 a page |
+| `instagram_search_hashtag` | 1 | Posts and reels carrying a hashtag |
+| `instagram_user_engagement` | 2 | Engagement metrics over an account's latest posts |
+| `instagram_user_batch` | 5 | Up to 25 profiles in one call |
+
+Ask: "How many followers does National Geographic have on Instagram?"
+
+```json
+{"method": "tools/call", "params": {"name": "instagram_user_get", "arguments": {"username": "natgeo", "trim": "true"}}}
+```
+
+```json
+{
+  "data": {
+    "user": {
+      "pk": "787132",
+      "username": "natgeo",
+      "full_name": "National Geographic",
+      "biography": "Step into wonder and find your inner explorer with National Geographic 🌎",
+      "is_verified": true,
+      "is_private": false,
+      "follower_count": 266986500,
+      "following_count": 195,
+      "has_clips": true,
+      "threads_username": "natgeo",
+      "highlights": [{ "id": "18194432452421322", "title": "Gift Guide", … }, …],
+      …
+    },
+    …
+  },
+  "cost_credits": 1
+}
+```
+
+`trim: "true"` skips the recent posts; leave it out to get them in the same call for the same price.
+
+### YouTube MCP server
+
+Transcripts, comments, channels, Shorts, playlists, search and trending, without a YouTube Data API key or its
+10,000-unit daily quota. 29 tools.
+
+```bash
+claude mcp add --transport http groundsocial-youtube "https://api.groundsocial.dev/mcp?platforms=youtube"
+```
+
+| Tool | Credits | Returns |
+| --- | --- | --- |
+| `youtube_video_transcript` | 2 | Timestamped segments and full text, in any available language |
+| `youtube_video_get` | 1 | A video or Short: exact views, likes, comments, channel |
+| `youtube_video_comments` | 1 | Comments, top or newest first, paginated |
+| `youtube_channel_get` | 1 | A channel: about, subscriber, video and view counts |
+| `youtube_channel_videos` | 1 | A channel's videos, latest, popular or oldest first |
+| `youtube_search_videos` | 1 | Search videos, Shorts, channels or playlists |
+| `youtube_video_transcript_batch` | 15 | Transcripts of up to 10 videos in one call |
+| `youtube_shorts_trending` | 5 | About 45 popular Shorts with full details |
+
+Ask: "Get the English transcript of youtube.com/watch?v=dQw4w9WgXcQ."
+
+```json
+{"method": "tools/call", "params": {"name": "youtube_video_transcript", "arguments": {"id": "dQw4w9WgXcQ", "language": "en"}}}
+```
+
+```json
+{
+  "data": {
+    "kind": "youtube#transcript",
+    "videoId": "dQw4w9WgXcQ",
+    "languageCode": "en",
+    "languageName": "English",
+    "isAutoGenerated": false,
+    "isTranslated": false,
+    "text": "[♪♪♪] ♪ We're no strangers to love ♪ ♪ You know the rules and so do I ♪ …",
+    "segments": [
+      { "startMs": 1360, "durationMs": 1680, "text": "[♪♪♪]" },
+      { "startMs": 18640, "durationMs": 3240, "text": "♪ We're no strangers to love ♪" },
+      { "startMs": 22640, "durationMs": 4320, "text": "♪ You know the rules and so do I ♪" },
+      …
+    ],
+    "availableLanguages": [
+      { "languageCode": "en", "name": "English", "isAutoGenerated": false, "isTranslatable": true },
+      …
+    ]
+  },
+  "cost_credits": 2
+}
+```
+
+That call returned 61 segments and 6 caption tracks.
+
+### Reddit MCP server
+
+Subreddits, posts with full comment trees, users, and search across posts and comments, without a Reddit app or
+OAuth client. Reddit stopped approving new Data API apps on 31 October 2026, and this server needs none. 33 tools.
+
+```bash
+claude mcp add --transport http groundsocial-reddit "https://api.groundsocial.dev/mcp?platforms=reddit"
+```
+
+| Tool | Credits | Returns |
+| --- | --- | --- |
+| `reddit_search_posts` | 2 | Search posts across Reddit or in one subreddit |
+| `reddit_search_comments` | 2 | Search the comments themselves |
+| `reddit_post_get` | 1 | One post with its full comment tree |
+| `reddit_post_thread` | 5 | A full comment tree with collapsed replies read in |
+| `reddit_subreddit_posts` | 1 | Hot, new, top, rising or controversial posts in a subreddit |
+| `reddit_subreddit_get` | 1 | Description, rules, member and weekly activity counts |
+| `reddit_user_overview` | 1 | A user's posts and comments, newest first |
+| `reddit_search_omni` | 5 | One keyword across posts and the top comments of leading threads |
+
+Ask: "What were the top Reddit posts about MCP servers this month?"
+
+```json
+{"method": "tools/call", "params": {"name": "reddit_search_posts", "arguments": {"q": "mcp server", "sort": "top", "t": "month", "limit": 3}}}
+```
+
+```json
+{
+  "data": {
+    "kind": "Listing",
+    "data": {
+      "after": "t3_1yn0r9y",
+      "dist": 3,
+      "children": [
+        {
+          "kind": "t3",
+          "data": {
+            "id": "1yb2j3z",
+            "title": "Claude code can't read reddit, so i built an MCP that passes bot checks, without a browser (~200MB peak RAM)",
+            "subreddit_name_prefixed": "r/ClaudeCode",
+            "permalink": "/r/ClaudeCode/comments/1yb2j3z/claude_code_cant_read_reddit_so_i_built_an_mcp/",
+            "created_utc": 1796227600,
+            "score": 2700,
+            "num_comments": 197,
+            …
+          }
+        },
+        {
+          "kind": "t3",
+          "data": {
+            "id": "1ymkndh",
+            "title": "If you're building a game with Claude, put a chat window inside the game",
+            "subreddit_name_prefixed": "r/ClaudeAI",
+            "score": 2535,
+            "num_comments": 232,
+            …
+          }
+        },
+        …
+      ]
+    }
+  },
+  "cost_credits": 2,
+  "next_page": { "after": "t3_1yn0r9y", "cost_credits": 2, "how": "Call this tool again with after set." }
+}
+```
+
+Responses are Reddit's own `Listing` and `t3` Things, so PRAW-style code keeps working. Reddit's relevance ranking is
+loose: the third hit for this query was a r/blender post, so filter on `title` or `subreddit` when it matters.
+
+### LinkedIn MCP server
+
+Public LinkedIn company pages, profiles, posts, articles, jobs and the LinkedIn Ad Library, read logged out. 31 tools.
+
+```bash
+claude mcp add --transport http groundsocial-linkedin "https://api.groundsocial.dev/mcp?platforms=linkedin"
+```
+
+| Tool | Credits | Returns |
+| --- | --- | --- |
+| `linkedin_company_get` | 5 | A company or showcase page: about, size, followers, similar pages, recent posts |
+| `linkedin_company_by_domain` | 10 | The company page for a website's domain, verified against the site |
+| `linkedin_profile_get` | 5 | A public profile: headline, about, experience, education |
+| `linkedin_company_posts` | 5 | A company page's posts, newest first |
+| `linkedin_post_get` | 5 | One public post with reaction and comment counts |
+| `linkedin_jobs_search` | 5 | Job search by keywords, location, company and date posted |
+| `linkedin_ads_search` | 5 | Ad Library search by company, keyword, country and dates |
+
+Ask: "How big is Anthropic on LinkedIn?"
+
+```json
+{"method": "tools/call", "params": {"name": "linkedin_company_get", "arguments": {"company": "anthropicresearch"}}}
+```
+
+```json
+{
+  "data": {
+    "universal_name": "anthropicresearch",
+    "page_type": "company",
+    "url": "https://www.linkedin.com/company/anthropicresearch",
+    "organization_id": "74126343",
+    "name": "Anthropic",
+    "industry": "Research Services",
+    "website": "https://www.anthropic.com/",
+    "company_size": "501-1,000 employees",
+    "employee_count": 6989,
+    "organization_type": "Privately Held",
+    "followers_count": 5989811,
+    "similar_pages": [{ "name": "OpenAI", "url": "https://www.linkedin.com/company/openai", … }, …],
+    "posts": […],
+    …
+  },
+  "cost_credits": 5
+}
+```
+
+The other 18 LinkedIn tools (`linkedin_account_*`, `linkedin_message_send`, `linkedin_post_create`,
+`linkedin_salesnav_*` and so on) work only on a LinkedIn account you connect yourself, act as that account within
+per-account limits. They include the only tools on this server that write anything: invitations, messages, InMail,
+comments, reactions and posts.
 
 ## Same data over REST
 
@@ -218,7 +506,7 @@ Creator pages: Linktree, Komi, Pillar, Lnk.Bio, Linkme.
 Finance and public data: market quotes and statements, Polymarket, US Congress trades, Eurostat and US federal
 spending, job boards (Greenhouse, Lever, Ashby, Workday).
 
-About 30 platforms are marked `live` and the rest `beta`; [PLATFORMS.md](PLATFORMS.md) shows which.
+About 40 platforms are marked `live` and the rest `beta`; [PLATFORMS.md](PLATFORMS.md) shows which.
 
 ## Pricing
 
@@ -253,8 +541,8 @@ skill-aware agents that use the REST API instead of MCP. Copy the folder into yo
 
 ## Notes
 
-- Read-only, public data only. Nothing here posts, votes, follows or messages, and we never use your accounts or
-  cookies.
+- Public data, read-only, on every platform except LinkedIn's account tools, which act only as a LinkedIn account you
+  connect yourself. We never use your accounts or cookies for anything else.
 - Platform names are trademarks of their owners. Groundsocial is not affiliated with or endorsed by them.
   See [compliance](https://groundsocial.dev/docs/compliance).
 - The SDK, CLI and stdio server are not on npm yet. Don't install packages named `@groundsocial/...` from npm until
